@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breadcrumb · Site status board</title>
+<!-- No web fonts: system fonts load instantly on slow or metered connections. -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">BC</span>
+    <div>
+      <h1 id="app-name">Breadcrumb</h1>
+      <p>Site status board · Food distribution network</p>
+    </div>
+  </div>
+  <dl class="netstat">
+    <div><dt>Directory</dt><dd class="ok">Online</dd></div>
+    <div><dt>Cell network</dt><dd id="net-cell">—</dd></div>
+    <div><dt>Mesh nodes online</dt><dd id="net-mesh">—</dd></div>
+    <div><dt>AI</dt><dd id="ai-badge">—</dd></div>
+  </dl>
+</header>
+
+<div class="sim">
+  <div class="sim-head">
+    <b>Simulation controls</b>
+    <span>Not part of the field tool. Used to stage outages for the demo.</span>
+  </div>
+  <div class="sim-row">
+    <button id="btn-outage" class="btn">Start neighborhood outage</button>
+    <button id="btn-cell" class="btn">Cell network: up</button>
+    <button id="btn-reset" class="btn">Reset demo data</button>
+    <ol class="script">
+      <li><b>1</b> Intake: read flyer, approve</li>
+      <li><b>2</b> Resident asks near the library (sent to RIV)</li>
+      <li><b>3</b> Start outage, set RIV out of food</li>
+      <li><b>4</b> Restore EAS Wi-Fi: alert reaches resident</li>
+      <li><b>5</b> Replay RIV #7, then briefing</li>
+    </ol>
+  </div>
+</div>
+
+<main>
+  <section class="grid two wide-left">
+    <div class="panel">
+      <header class="ph"><h2>Desk status <span>Local copy held at each partner site</span></h2></header>
+      <div id="desks" class="desks"></div>
+    </div>
+    <div class="panel">
+      <header class="ph"><h2>Directory <span>Cloud record used for resident replies</span></h2></header>
+      <table class="dir">
+        <thead><tr><th>Site</th><th>Food status</th><th>Upd.</th><th>Confirmed</th><th>Received via</th></tr></thead>
+        <tbody id="directory"></tbody>
+      </table>
+      <p class="note" id="fresh-note"></p>
+    </div>
+  </section>
+
+  <section class="grid two">
+    <div class="panel">
+      <header class="ph"><h2>Mesh link <span>Simulated. Bluetooth phone mesh or LoRa radio; same packets, same rules.</span></h2></header>
+      <svg id="mesh-svg" viewBox="0 0 860 300" aria-label="Mesh network of partner sites and the directory"></svg>
+      <h3>Radio traffic</h3>
+      <ul id="radio-log" class="log"></ul>
+    </div>
+    <div class="panel">
+      <header class="ph"><h2>Audit log <span>Every change and every rejected update, with the reason</span></h2></header>
+      <form id="replay-form" class="replay">
+        <span class="lbl">Replay an older update</span>
+        <select id="replay-site" aria-label="Site"></select>
+        <select id="replay-seq" aria-label="Update number"></select>
+        <button class="btn" type="submit">Replay</button>
+      </form>
+      <ul id="sync-log" class="log tall"></ul>
+    </div>
+  </section>
+
+  <section class="grid two">
+    <div class="panel" id="flyer">
+      <header class="ph"><h2>Intake <span>Flyer or message → draft listing → volunteer approval</span></h2></header>
+      <div class="intake">
+        <form id="flyer-form" class="stack">
+          <label>Flyer photo <input type="file" id="flyer-file" accept="image/*"></label>
+          <label>Or paste announcement text
+            <textarea id="flyer-text" rows="6">FREE FOOD DRIVE
+St. Mary’s Church Pantry
+Saturday, December 6 · 10am – 2pm
+15 Church St
+Bring your own bags. No ID needed.</textarea>
+          </label>
+          <button class="btn primary" type="submit">Read flyer</button>
+        </form>
+        <form id="draft-form" class="stack draft hidden">
+          <p class="source" id="draft-source"></p>
+          <div class="fields">
+            <label>Title <input name="title"></label>
+            <label>Organization <input name="organization"></label>
+            <label class="wide">Address <input name="address"></label>
+            <label>Date <input name="date"></label>
+            <label>Start / end
+              <span class="pair"><input name="start_time" aria-label="Start time"><input name="end_time" aria-label="End time"></span>
+            </label>
+            <label class="wide">Requirements (one per line) <textarea name="requirements" rows="2"></textarea></label>
+          </div>
+          <p class="note">Approving creates a <b>scheduled event</b>. It does not change any site’s live food status.</p>
+          <button class="btn primary" type="submit">Approve listing</button>
+        </form>
+      </div>
+      <h3>Scheduled events</h3>
+      <ul id="events" class="plain events"></ul>
+    </div>
+    <div class="panel">
+      <header class="ph"><h2>Resident line <span>Simulator below; real phones appear here too</span></h2></header>
+      <div class="phone-connect">
+        <div id="qr" class="qr" aria-label="QR code to join the WhatsApp line"></div>
+        <div class="phone-steps">
+          <p class="lbl">Try it on your phone</p>
+          <ol id="phone-steps"></ol>
+          <p class="note" id="phone-status"></p>
+        </div>
+      </div>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <div class="chips" id="chips"></div>
+      <form id="chat-form" class="chat-input">
+        <input id="chat-text" placeholder="food near Hope Park" autocomplete="off">
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="ph ph-row"><h2>Coverage: requests we couldn’t match <span>Requests with no recently confirmed option nearby. People who couldn’t reach the line are not shown.</span></h2>
+      <button id="btn-briefing" class="btn primary">Generate coordinator briefing</button></header>
+    <div id="briefing" class="briefing hidden">
+      <p id="briefing-text"></p>
+      <p class="note" id="briefing-source"></p>
+    </div>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <ul class="legend plain">
+        <li><span class="sq avl"></span> Food confirmed recently</li>
+        <li><span class="sq low"></span> Running low</li>
+        <li><span class="sq out"></span> Out of food</li>
+        <li><span class="sq stale"></span> No recent update</li>
+        <li><span class="sq ref"></span> Referral desk</li>
+        <li><span class="sq heat"></span> Unmatched requests</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
