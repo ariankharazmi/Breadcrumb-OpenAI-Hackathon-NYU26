@@ -1,4 +1,6 @@
-# Breadcrumb
+# Breadcrumb (OpenAI x NYU Hackathon Dec 2026)
+
+---Built for OpenAI x NYU Hackathon Dec 2026---
 
 When a pantry runs out of food during an internet outage, Breadcrumb lets the community center down the street know before it sends another family there. Staff post the update once. It travels by internet, SMS or a nearby mesh, whichever still works, and residents get the same answer on WhatsApp. **UN SDG 2: Zero Hunger.**
 
